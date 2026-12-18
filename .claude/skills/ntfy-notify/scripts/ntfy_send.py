@@ -9,12 +9,15 @@ JSON 방식은 토픽 URL이 아니라 서버 루트(https://ntfy.sh/)로 POST �
 그래서 코드에 박지 않고 아래 순서로 찾는다:
   1) --topic 인자
   2) 환경변수 NTFY_TOPIC
-  3) 이 스크립트 옆의 .ntfy_topic 파일 (git에 올리지 않음)
+  3) ~/.config/ntfy.sh/topic 파일
+
+종료 코드: 0 성공, 2 토픽 없음, 1 전송 실패
 
 사용 예:
   python3 ntfy_send.py "빌드 끝났어"
   python3 ntfy_send.py "서버 다운!" -t "경고" -p 5 --tags warning,skull
   python3 ntfy_send.py "결과 보기" --click https://example.com
+  python3 ntfy_send.py "물 마실 시간" --delay 30m
 """
 import argparse
 import json
@@ -25,7 +28,7 @@ import urllib.request
 from pathlib import Path
 
 DEFAULT_SERVER = "https://ntfy.sh"
-TOPIC_FILE = Path(__file__).with_name(".ntfy_topic")
+TOPIC_FILE = Path.home() / ".config" / "ntfy.sh" / "topic"
 
 
 def find_topic(cli_topic):
@@ -34,12 +37,16 @@ def find_topic(cli_topic):
     if os.environ.get("NTFY_TOPIC"):
         return os.environ["NTFY_TOPIC"]
     if TOPIC_FILE.exists():
-        return TOPIC_FILE.read_text().strip()
-    sys.exit("토픽이 없어요: --topic, NTFY_TOPIC, 또는 .ntfy_topic 파일 중 하나를 지정하세요.")
+        topic = TOPIC_FILE.read_text().strip()
+        if topic:
+            return topic
+    print(f"토픽이 없어요: --topic, NTFY_TOPIC, 또는 {TOPIC_FILE} 중 하나가 필요해요.",
+          file=sys.stderr)
+    sys.exit(2)
 
 
 def send(topic, message, title=None, priority=None, tags=None, click=None,
-         markdown=False, server=DEFAULT_SERVER, token=None):
+         markdown=False, delay=None, attach=None, server=DEFAULT_SERVER, token=None):
     body = {"topic": topic, "message": message}
     if title:
         body["title"] = title
@@ -51,6 +58,10 @@ def send(topic, message, title=None, priority=None, tags=None, click=None,
         body["click"] = click                # 알림 탭하면 열 URL
     if markdown:
         body["markdown"] = True
+    if delay:
+        body["delay"] = delay                # 예약 발송: "30m", "2h", "tomorrow 9am"
+    if attach:
+        body["attach"] = attach              # 외부 파일/이미지 URL 첨부
 
     req = urllib.request.Request(
         server.rstrip("/") + "/",
@@ -64,7 +75,10 @@ def send(topic, message, title=None, priority=None, tags=None, click=None,
         with urllib.request.urlopen(req, timeout=15) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        sys.exit(f"전송 실패: HTTP {e.code} {e.read().decode('utf-8', 'replace')}")
+        print(f"전송 실패: HTTP {e.code} {e.read().decode('utf-8', 'replace')}", file=sys.stderr)
+    except urllib.error.URLError as e:
+        print(f"전송 실패: 서버에 연결할 수 없어요 ({e.reason})", file=sys.stderr)
+    sys.exit(1)
 
 
 def main():
@@ -75,6 +89,8 @@ def main():
     p.add_argument("--tags", help="쉼표로 구분 (예: warning,tada)")
     p.add_argument("--click", help="알림 탭 시 열 URL")
     p.add_argument("--markdown", action="store_true")
+    p.add_argument("--delay", help="예약 발송 (예: 30m, 2h, 'tomorrow 9am'; 최소 10초, 최대 3일)")
+    p.add_argument("--attach", help="첨부할 외부 파일 URL")
     p.add_argument("--topic")
     p.add_argument("--server", default=os.environ.get("NTFY_SERVER", DEFAULT_SERVER))
     a = p.parse_args()
@@ -87,10 +103,12 @@ def main():
         tags=[t.strip() for t in a.tags.split(",")] if a.tags else None,
         click=a.click,
         markdown=a.markdown,
+        delay=a.delay,
+        attach=a.attach,
         server=a.server,
         token=os.environ.get("NTFY_TOKEN"),
     )
-    print(f"보냄 ✅ id={result.get('id')} topic={result.get('topic')}")
+    print(f"보냄 ✅ id={result.get('id')}")
 
 
 if __name__ == "__main__":

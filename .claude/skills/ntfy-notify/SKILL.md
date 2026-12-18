@@ -1,0 +1,83 @@
+---
+name: ntfy-notify
+description: Send a push notification to the user's phone through ntfy.sh (JSON body publishing). Use this whenever the user asks to be notified, pinged or alerted on their phone — "폰으로 알림 보내줘", "끝나면 알려줘", "알림 쏴줘", "30분 뒤에 알려줘", "notify me when the build finishes", "ping my phone" — and also when they ask you to run something long and tell them when it's done. Also use it to set up or change their ntfy topic.
+---
+
+# ntfy-notify: 폰으로 푸시 알림 보내기
+
+The user subscribes to a private ntfy.sh topic in the ntfy phone app. Anything published to that
+topic shows up on their phone right away. Send it with the bundled script, which uses ntfy's
+JSON publishing (POST to `https://ntfy.sh/` with `{"topic": ..., "message": ..., ...}`), so Korean text
+and emoji survive without header-encoding problems.
+
+## Sending
+
+```bash
+python3 <this-skill-dir>/scripts/ntfy_send.py "본문" [-t 제목] [-p 1-5] [--tags a,b] \
+    [--click URL] [--markdown] [--delay 30m] [--attach URL]
+```
+
+Exit code 0 means ntfy.sh accepted it (`보냄 ✅ id=...`). That is not proof the phone showed it, so
+when it matters (first use, a new device) ask the user whether it arrived.
+
+Pick options from what the user wants, not by default:
+
+| Want | Option |
+|---|---|
+| Title line | `-t "빌드 완료"` |
+| Urgency: 1 min, 2 low, 3 default, 4 high, 5 max (long vibration, pops up) | `-p 5` only for things that really are urgent, so 5 keeps meaning something |
+| Emoji before the title | `--tags tada` / `warning` / `white_check_mark` / `rotating_light` / `x` (emoji shortcodes) |
+| Open a link when tapped | `--click https://...` |
+| Schedule ("10분 뒤에 알려줘") | `--delay 10m` (also `2h`, `"tomorrow 9am"`; 10s to 3 days, held on the server) |
+| Show an image or file | `--attach https://.../image.png` |
+
+Keep the message short and specific: what happened and what to do, e.g. title "✅ 테스트 통과",
+body "cine: 42개 전부 통과 (1분 12초)". For a failure, say what failed.
+
+For "끝나면 알려줘" on a long command, run the command, then send success or failure based on
+its exit status, so the user isn't told "done" when it crashed:
+
+```bash
+if npm test; then python3 .../ntfy_send.py "테스트 통과" -t "✅ 완료" --tags white_check_mark
+else python3 .../ntfy_send.py "테스트 실패: 로그 확인 필요" -t "❌ 실패" -p 4 --tags x; fi
+```
+
+## The topic name
+
+The script looks for the topic in this order: `--topic`, the `NTFY_TOPIC` environment variable, then
+`~/.config/ntfy.sh/topic`.
+
+The topic is the only lock on the user's notifications (ntfy.sh has no login), so treat it like a
+password: don't print it in summaries, commit it to a repo, or put it in URLs to other services.
+
+If the script exits with code 2 (no topic found), ask the user for their topic. Don't make up a
+new one: the phone is subscribed to their existing topic, and a new one would just send into
+the void. Then save it:
+
+```bash
+mkdir -p ~/.config/ntfy.sh && chmod 700 ~/.config/ntfy.sh
+printf '%s\n' "<topic>" > ~/.config/ntfy.sh/topic && chmod 600 ~/.config/ntfy.sh/topic
+```
+
+Only if they don't have one yet (or want to rotate it because it leaked), generate a random one and
+walk them through subscribing in the app (install "ntfy", tap +, paste the topic, Subscribe, allow
+notifications), then send a test:
+
+```bash
+python3 -c "import secrets,string;a=string.ascii_lowercase+string.digits;print('noti-'+''.join(secrets.choice(a) for _ in range(24)))"
+```
+
+## What not to send
+
+Messages pass through the public ntfy.sh server. Don't put passwords, API keys, tokens or
+personal data in a notification; say "배포 키 만료됨" rather than pasting the key.
+
+## When sending fails
+
+- `서버에 연결할 수 없어요` / proxy 403 in a cloud session: the environment's network doesn't
+  allow `ntfy.sh`. Ask for it to be added to the allowed hosts (in Claude Code on the web, use the
+  environment-update tool), then retry.
+- HTTP 429: rate limited (ntfy.sh allows a burst of about 60, then roughly one every 5 seconds).
+  Wait and batch updates into one message instead of many.
+- HTTP 4xx with a JSON error: read the `error` field; usually a bad `delay` format or a
+  topic with characters outside `A-Z a-z 0-9 _ -`.
