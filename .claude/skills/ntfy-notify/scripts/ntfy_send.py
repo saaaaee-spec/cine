@@ -29,6 +29,7 @@ from pathlib import Path
 
 DEFAULT_SERVER = "https://ntfy.sh"
 TOPIC_FILE = Path.home() / ".config" / "ntfy.sh" / "topic"
+BULLETS = set("☐☑✓✔＋+•·-▸→✅❌⚠")
 
 
 def find_topic(cli_topic):
@@ -105,7 +106,8 @@ def main():
     p.add_argument("--server", default=os.environ.get("NTFY_SERVER", DEFAULT_SERVER))
     a = p.parse_args()
     lines = [a.message] if a.message else []
-    lines += [f"• {it}" for it in a.item]
+    # 항목이 이미 말머리표(☐ ☑ ＋ 등)로 시작하면 그대로, 아니면 "• "를 붙인다
+    lines += [it if it[:1] in BULLETS else f"• {it}" for it in a.item]
     message = "\n".join(lines)
     if not message:
         p.error("본문(message)이나 -i 항목 중 하나는 있어야 해요.")

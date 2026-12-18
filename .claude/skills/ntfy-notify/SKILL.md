@@ -13,8 +13,8 @@ and emoji survive without header-encoding problems.
 ## Sending
 
 ```bash
-python3 <this-skill-dir>/scripts/ntfy_send.py "본문" [-t 제목] [-p 1-5] [--tags a,b] \
-    [--click URL] [--markdown] [--delay 30m] [--attach URL]
+python3 <this-skill-dir>/scripts/ntfy_send.py "본문" [-t 제목] [-p 1-5] [-i 항목 ...] \
+    [--action "라벨=URL"] [--click URL] [--delay 30m] [--attach URL]
 ```
 
 Exit code 0 means ntfy.sh accepted it (`보냄 ✅ id=...`). That is not proof the phone showed it, so
@@ -26,42 +26,46 @@ Pick options from what the user wants, not by default:
 |---|---|
 | Title line | `-t "빌드 완료"` |
 | Urgency: 1 min, 2 low, 3 default, 4 high, 5 max (long vibration, pops up) | `-p 5` only for things that really are urgent, so 5 keeps meaning something |
-| Emoji before the title | `--tags tada` / `warning` / `white_check_mark` / `rotating_light` / `x` (emoji shortcodes) |
 | Open a link when tapped | `--click https://...` |
 | Schedule ("10분 뒤에 알려줘") | `--delay 10m` (also `2h`, `"tomorrow 9am"`; 10s to 3 days, held on the server) |
 | Show an image or file | `--attach https://.../image.png` |
 | Buttons that open a link (up to 3) | `--action "📄 전체 보기=https://..."` (repeat the flag) |
 | Icon next to the notification (Android only, JPEG/PNG) | `--icon https://.../icon.png` |
-| Rich formatting | `--markdown`: headings, bold/italic, lists, quotes, code, links. Rendered only in the Android app and the web app; iPhone shows the raw symbols, so skip it there |
+| Rich formatting | `--markdown` (headings, bold, lists, links), rendered only in the Android app and web app; the user is on iPhone, so don't use it |
 
 A message holds at most 4,096 bytes (about 1,300 Korean characters); anything longer arrives as
 a text-file attachment. For long content, put it on a web page and send a short summary with a
 `--action` button (or `--click`) pointing at it.
 
-## Default format (the user's phone is an iPhone, so no markdown)
+## Default format (works the same on iPhone and Galaxy)
 
-The user wants every notification short and in three parts:
+The user chose this layout. Plain text with emoji, bullet symbols and line breaks looks clean on every
+phone; markdown doesn't (the iPhone lock screen shows `**` literally, and HTML is never rendered).
 
-1. **Emoji + title** in `-t`: one emoji that tells the outcome at a glance (✅ ❌ ⚠️ ⏰ 📊), then a few words.
-2. **Bullet items** with `-i`, one per fact, each a short phrase. Two to four bullets is the sweet spot;
-   the script prefixes `• ` itself.
-3. **Link / button**: `--action "📄 자세히 보기=URL"` for the button and the same URL in `--click`
-   so tapping the notification itself works too. Leave both out when there's nothing to link.
+1. **☀️ Emoji + title** in `-t`: one emoji that tells the outcome at a glance (✅ ❌ ⚠️ ⏰ 📊 ☀️), then a few words.
+2. **Bullet body** with `-i`, one short line per item. Pick the bullet by meaning:
+   `☐` still to do · `☑` done · `＋` newly added. Plain facts get `• ` automatically.
+   Two to four items; put a failure in the first item.
+3. **🔔 Priority 4 (high)** with `-p 4` by default, so the banner reliably appears. Use 5 only for real
+   emergencies and 2–3 for things that can wait (a routine log, a low-stakes FYI).
+4. **🔗 Link**: when there is longer content, put it on a web page, then add a button such as
+   `--action "일지 열기 ↗=URL"` (up to 3) and the same URL in `--click` so tapping the notification works too.
+   Leave both out when there's nothing to link.
 
 ```bash
-python3 .../ntfy_send.py -t "✅ 빌드 완료" -i "테스트 42/42 통과" -i "소요 1분 12초" \
-    --action "📄 로그 보기=https://..." --click "https://..."
+python3 .../ntfy_send.py -t "☀️ 오늘 할 일" -p 4 \
+    -i "☐ 카톡방 내보내기" -i "☑ 블로그 초안 11편" -i "＋ 새 악보 3곡" \
+    --action "일지 열기 ↗=https://..." --click "https://..."
 ```
 
-Use the emoji in the title instead of `--tags`, and don't add `--markdown`: the iPhone app shows `**` and `#`
-literally. For a failure, put what failed in the first bullet.
+Don't use `--markdown` or `--tags` in this format: the emoji goes straight into the title.
 
 For "끝나면 알려줘" on a long command, run the command, then send success or failure based on
 its exit status, so the user isn't told "done" when it crashed:
 
 ```bash
-if npm test; then python3 .../ntfy_send.py "테스트 통과" -t "✅ 완료" --tags white_check_mark
-else python3 .../ntfy_send.py "테스트 실패: 로그 확인 필요" -t "❌ 실패" -p 4 --tags x; fi
+if npm test; then python3 .../ntfy_send.py -t "✅ 테스트 완료" -p 4 -i "☑ 전부 통과"
+else python3 .../ntfy_send.py -t "❌ 테스트 실패" -p 4 -i "☐ 로그 확인 필요"; fi
 ```
 
 ## The topic name
