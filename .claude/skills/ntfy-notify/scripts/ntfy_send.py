@@ -46,7 +46,8 @@ def find_topic(cli_topic):
 
 
 def send(topic, message, title=None, priority=None, tags=None, click=None,
-         markdown=False, delay=None, attach=None, server=DEFAULT_SERVER, token=None):
+         markdown=False, delay=None, attach=None, icon=None, actions=None,
+         server=DEFAULT_SERVER, token=None):
     body = {"topic": topic, "message": message}
     if title:
         body["title"] = title
@@ -62,6 +63,10 @@ def send(topic, message, title=None, priority=None, tags=None, click=None,
         body["delay"] = delay                # 예약 발송: "30m", "2h", "tomorrow 9am"
     if attach:
         body["attach"] = attach              # 외부 파일/이미지 URL 첨부
+    if icon:
+        body["icon"] = icon                  # 알림 아이콘 (JPEG/PNG URL, 안드로이드만)
+    if actions:
+        body["actions"] = actions            # 버튼 최대 3개
 
     req = urllib.request.Request(
         server.rstrip("/") + "/",
@@ -91,9 +96,20 @@ def main():
     p.add_argument("--markdown", action="store_true")
     p.add_argument("--delay", help="예약 발송 (예: 30m, 2h, 'tomorrow 9am'; 최소 10초, 최대 3일)")
     p.add_argument("--attach", help="첨부할 외부 파일 URL")
+    p.add_argument("--icon", help="알림 아이콘 JPEG/PNG URL (안드로이드만)")
+    p.add_argument("--action", action="append", default=[], metavar="라벨=URL",
+                   help="누르면 URL을 여는 버튼 (최대 3번 반복 가능)")
     p.add_argument("--topic")
     p.add_argument("--server", default=os.environ.get("NTFY_SERVER", DEFAULT_SERVER))
     a = p.parse_args()
+    if len(a.action) > 3:
+        p.error("버튼(--action)은 최대 3개까지예요.")
+    actions = []
+    for item in a.action:
+        label, sep, url = item.partition("=")
+        if not sep or not label.strip() or not url.strip():
+            p.error(f"--action 형식은 '라벨=URL' 이에요: {item!r}")
+        actions.append({"action": "view", "label": label.strip(), "url": url.strip()})
 
     result = send(
         topic=find_topic(a.topic),
@@ -105,6 +121,8 @@ def main():
         markdown=a.markdown,
         delay=a.delay,
         attach=a.attach,
+        icon=a.icon,
+        actions=actions or None,
         server=a.server,
         token=os.environ.get("NTFY_TOKEN"),
     )

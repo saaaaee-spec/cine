@@ -30,6 +30,13 @@ Pick options from what the user wants, not by default:
 | Open a link when tapped | `--click https://...` |
 | Schedule ("10분 뒤에 알려줘") | `--delay 10m` (also `2h`, `"tomorrow 9am"`; 10s to 3 days, held on the server) |
 | Show an image or file | `--attach https://.../image.png` |
+| Buttons that open a link (up to 3) | `--action "📄 전체 보기=https://..."` (repeat the flag) |
+| Icon next to the notification (Android only, JPEG/PNG) | `--icon https://.../icon.png` |
+| Rich formatting | `--markdown`: headings, bold/italic, lists, quotes, code, links. Rendered only in the Android app and the web app; iPhone shows the raw symbols, so skip it there |
+
+A message holds at most 4,096 bytes (about 1,300 Korean characters); anything longer arrives as
+a text-file attachment. For long content, put it on a web page and send a short summary with a
+`--action` button (or `--click`) pointing at it.
 
 Keep the message short and specific: what happened and what to do, e.g. title "✅ 테스트 통과",
 body "cine: 42개 전부 통과 (1분 12초)". For a failure, say what failed.
