@@ -50,6 +50,9 @@ The script looks for the topic in this order: `--topic`, the `NTFY_TOPIC` enviro
 The topic is the only lock on the user's notifications (ntfy.sh has no login), so treat it like a
 password: don't print it in summaries, commit it to a repo, or put it in URLs to other services.
 
+In Claude Code cloud sessions the home directory is wiped between sessions, so the topic should
+live in the cloud environment's `NTFY_TOPIC` variable, which every new session gets automatically.
+
 If the script exits with code 2 (no topic found), ask the user for their topic. Don't make up a
 new one: the phone is subscribed to their existing topic, and a new one would just send into
 the void. Then save it:
@@ -58,6 +61,9 @@ the void. Then save it:
 mkdir -p ~/.config/ntfy.sh && chmod 700 ~/.config/ntfy.sh
 printf '%s\n' "<topic>" > ~/.config/ntfy.sh/topic && chmod 600 ~/.config/ntfy.sh/topic
 ```
+
+In a cloud session, also offer to save it as `NTFY_TOPIC` on the environment (the
+environment-update tool) so the next session doesn't ask again.
 
 Only if they don't have one yet (or want to rotate it because it leaked), generate a random one and
 walk them through subscribing in the app (install "ntfy", tap +, paste the topic, Subscribe, allow
