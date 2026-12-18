@@ -35,7 +35,7 @@ Pick options from what the user wants, not by default:
 
 A message holds at most 4,096 bytes (about 1,300 Korean characters); anything longer arrives as
 a text-file attachment. For long content, put it on a web page and send a short summary with a
-`--action` button (or `--click`) pointing at it.
+`--action` button pointing at it.
 
 ## Default format (works the same on iPhone and Galaxy)
 
@@ -49,13 +49,13 @@ phone; markdown doesn't (the iPhone lock screen shows `**` literally, and HTML i
 3. **🔔 Priority 4 (high)** with `-p 4` by default, so the banner reliably appears. Use 5 only for real
    emergencies and 2–3 for things that can wait (a routine log, a low-stakes FYI).
 4. **🔗 Link**: when there is longer content, put it on a web page, then add a button such as
-   `--action "일지 열기 ↗=URL"` (up to 3) and the same URL in `--click` so tapping the notification works too.
-   Leave both out when there's nothing to link.
+   `--action "일지 열기 ↗=URL"` (up to 3). Don't add `--click`: the user wants a tap on the notification to
+   open the ntfy app with the full message, and only the buttons to leave for the link.
 
 ```bash
 python3 .../ntfy_send.py -t "☀️ 오늘 할 일" -p 4 \
     -i "☐ 카톡방 내보내기" -i "☑ 블로그 초안 11편" -i "＋ 새 악보 3곡" \
-    --action "일지 열기 ↗=https://..." --click "https://..."
+    --action "일지 열기 ↗=https://..."
 ```
 
 Don't use `--markdown` or `--tags` in this format: the emoji goes straight into the title.
