@@ -88,7 +88,9 @@ def send(topic, message, title=None, priority=None, tags=None, click=None,
 
 def main():
     p = argparse.ArgumentParser(description="ntfy.sh JSON 방식 알림 전송")
-    p.add_argument("message", help="본문")
+    p.add_argument("message", nargs="?", default="", help="본문 (생략하고 -i 항목만 써도 됨)")
+    p.add_argument("-i", "--item", action="append", default=[],
+                   help="말머리표(•) 항목 한 줄 (여러 번 반복 가능)")
     p.add_argument("-t", "--title")
     p.add_argument("-p", "--priority", type=int, choices=range(1, 6))
     p.add_argument("--tags", help="쉼표로 구분 (예: warning,tada)")
@@ -102,6 +104,11 @@ def main():
     p.add_argument("--topic")
     p.add_argument("--server", default=os.environ.get("NTFY_SERVER", DEFAULT_SERVER))
     a = p.parse_args()
+    lines = [a.message] if a.message else []
+    lines += [f"• {it}" for it in a.item]
+    message = "\n".join(lines)
+    if not message:
+        p.error("본문(message)이나 -i 항목 중 하나는 있어야 해요.")
     if len(a.action) > 3:
         p.error("버튼(--action)은 최대 3개까지예요.")
     actions = []
@@ -113,7 +120,7 @@ def main():
 
     result = send(
         topic=find_topic(a.topic),
-        message=a.message,
+        message=message,
         title=a.title,
         priority=a.priority,
         tags=[t.strip() for t in a.tags.split(",")] if a.tags else None,

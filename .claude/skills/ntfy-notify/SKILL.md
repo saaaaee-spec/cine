@@ -38,8 +38,23 @@ A message holds at most 4,096 bytes (about 1,300 Korean characters); anything lo
 a text-file attachment. For long content, put it on a web page and send a short summary with a
 `--action` button (or `--click`) pointing at it.
 
-Keep the message short and specific: what happened and what to do, e.g. title "✅ 테스트 통과",
-body "cine: 42개 전부 통과 (1분 12초)". For a failure, say what failed.
+## Default format (the user's phone is an iPhone, so no markdown)
+
+The user wants every notification short and in three parts:
+
+1. **Emoji + title** in `-t`: one emoji that tells the outcome at a glance (✅ ❌ ⚠️ ⏰ 📊), then a few words.
+2. **Bullet items** with `-i`, one per fact, each a short phrase. Two to four bullets is the sweet spot;
+   the script prefixes `• ` itself.
+3. **Link / button**: `--action "📄 자세히 보기=URL"` for the button and the same URL in `--click`
+   so tapping the notification itself works too. Leave both out when there's nothing to link.
+
+```bash
+python3 .../ntfy_send.py -t "✅ 빌드 완료" -i "테스트 42/42 통과" -i "소요 1분 12초" \
+    --action "📄 로그 보기=https://..." --click "https://..."
+```
+
+Use the emoji in the title instead of `--tags`, and don't add `--markdown`: the iPhone app shows `**` and `#`
+literally. For a failure, put what failed in the first bullet.
 
 For "끝나면 알려줘" on a long command, run the command, then send success or failure based on
 its exit status, so the user isn't told "done" when it crashed:
