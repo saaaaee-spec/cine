@@ -109,7 +109,11 @@ personal data in a notification; say "배포 키 만료됨" rather than pasting 
 - `서버에 연결할 수 없어요` / proxy 403 in a cloud session: the environment's network doesn't
   allow `ntfy.sh`. Ask for it to be added to the allowed hosts (in Claude Code on the web, use the
   environment-update tool), then retry.
-- HTTP 429: rate limited (ntfy.sh allows a burst of about 60, then roughly one every 5 seconds).
-  Wait and batch updates into one message instead of many.
+- HTTP 429: rate limited. The free ntfy.sh quota (250 messages a day, a burst of about 60) is
+  counted per IP address, and cloud sessions share their outgoing IPs with other users, so
+  someone else can use it up. The script already retries 429 five times, 20 seconds apart (a
+  retry often leaves through another IP). If it still fails, say so plainly rather than claiming
+  it was sent; a paid ntfy.sh tier counts per account instead of per IP. Batch updates into one
+  message instead of many.
 - HTTP 4xx with a JSON error: read the `error` field; usually a bad `delay` format or a
   topic with characters outside `A-Z a-z 0-9 _ -`.

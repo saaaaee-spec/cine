@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -77,13 +78,21 @@ def send(topic, message, title=None, priority=None, tags=None, click=None,
     )
     if token:
         req.add_header("Authorization", f"Bearer {token}")
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        print(f"전송 실패: HTTP {e.code} {e.read().decode('utf-8', 'replace')}", file=sys.stderr)
-    except urllib.error.URLError as e:
-        print(f"전송 실패: 서버에 연결할 수 없어요 ({e.reason})", file=sys.stderr)
+    # ntfy.sh 무료 한도(하루 250건)는 IP 기준이라, 클라우드처럼 IP를 여럿이 함께 쓰면
+    # 남이 다 써서 429가 날 수 있다. 다른 출구 IP로 나가길 기대하며 몇 번 다시 시도한다.
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")
+            if e.code == 429 and attempt < 4:
+                time.sleep(20)
+                continue
+            print(f"전송 실패: HTTP {e.code} {detail}", file=sys.stderr)
+        except urllib.error.URLError as e:
+            print(f"전송 실패: 서버에 연결할 수 없어요 ({e.reason})", file=sys.stderr)
+        break
     sys.exit(1)
 
 
